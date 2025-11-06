@@ -18,6 +18,11 @@ func (s *GroupService) GetAll() ([]models.Group, error) {
 	return s.repo.GetAll()
 }
 
+// GetAllWithFilter
+func (s *GroupService) GetAllWithFilter(filter repositories.GroupFilter) ([]models.Group, error) {
+	return s.repo.GetAllWithFilter(filter)
+}
+
 // GetByID
 func (s *GroupService) GetByID(id int) (*models.Group, error) {
 	return s.repo.GetByID(id)

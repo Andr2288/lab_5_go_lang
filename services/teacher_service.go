@@ -18,6 +18,11 @@ func (s *TeacherService) GetAll() ([]models.Teacher, error) {
 	return s.repo.GetAll()
 }
 
+// GetAllWithFilter
+func (s *TeacherService) GetAllWithFilter(filter repositories.TeacherFilter) ([]models.Teacher, error) {
+	return s.repo.GetAllWithFilter(filter)
+}
+
 // GetByID
 func (s *TeacherService) GetByID(id int) (*models.Teacher, error) {
 	return s.repo.GetByID(id)

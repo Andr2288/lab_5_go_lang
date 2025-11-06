@@ -4,17 +4,44 @@
 
 ### Отримати всіх студентів
 GET http://localhost:8080/students
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація студентів по імені
+GET http://localhost:8080/students?name=Ivan
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація студентів по віку
+GET http://localhost:8080/students?age=20
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація студентів по групі
+GET http://localhost:8080/students?group_id=1
+X-API-Key: api-key-12345
+
+###
+
+### Комбінована фільтрація студентів
+GET http://localhost:8080/students?name=Maria&group_id=1
+X-API-Key: api-key-12345
 
 ###
 
 ### Отримати студента по ID (ID = 1)
 GET http://localhost:8080/students/1
+X-API-Key: api-key-12345
 
 ###
 
 ### Створити нового студента
 POST http://localhost:8080/students
 Content-Type: application/json
+X-API-Key: api-key-12345
 
 {
   "name": "Olga Petrenko",
@@ -27,6 +54,7 @@ Content-Type: application/json
 ### Оновити студента (ID = 1)
 PUT http://localhost:8080/students/1
 Content-Type: application/json
+X-API-Key: api-key-12345
 
 {
   "name": "Ivan Kovalenko Updated",
@@ -37,7 +65,13 @@ Content-Type: application/json
 ###
 
 ### Видалити студента (ID = 3)
-DELETE http://localhost:8080/students/4
+DELETE http://localhost:8080/students/3
+X-API-Key: api-key-12345
+
+###
+
+### Тест без API ключа (повинен повернути 401)
+GET http://localhost:8080/students
 
 ###
 
@@ -48,17 +82,38 @@ DELETE http://localhost:8080/students/4
 
 ### Отримати всіх вчителів
 GET http://localhost:8080/teachers
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація вчителів по імені
+GET http://localhost:8080/teachers?name=Olena
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація вчителів по предмету
+GET http://localhost:8080/teachers?subject=Mathematics
+X-API-Key: api-key-12345
+
+###
+
+### Комбінована фільтрація вчителів
+GET http://localhost:8080/teachers?name=Dr&subject=Math
+X-API-Key: api-key-12345
 
 ###
 
 ### Отримати вчителя по ID (ID = 1)
 GET http://localhost:8080/teachers/1
+X-API-Key: api-key-12345
 
 ###
 
 ### Створити нового вчителя
 POST http://localhost:8080/teachers
 Content-Type: application/json
+X-API-Key: api-key-12345
 
 {
   "name": "Dr. Viktor Ivanov",
@@ -70,6 +125,7 @@ Content-Type: application/json
 ### Оновити вчителя (ID = 1)
 PUT http://localhost:8080/teachers/1
 Content-Type: application/json
+X-API-Key: api-key-12345
 
 {
   "name": "Dr. Olena Sydorenko Updated",
@@ -80,6 +136,7 @@ Content-Type: application/json
 
 ### Видалити вчителя (ID = 3)
 DELETE http://localhost:8080/teachers/3
+X-API-Key: api-key-12345
 
 ###
 
@@ -90,17 +147,44 @@ DELETE http://localhost:8080/teachers/3
 
 ### Отримати всі групи
 GET http://localhost:8080/groups
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація груп по назві
+GET http://localhost:8080/groups?name=CS
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація груп по вчителю
+GET http://localhost:8080/groups?teacher_id=2
+X-API-Key: api-key-12345
+
+###
+
+### Фільтрація груп по курсу
+GET http://localhost:8080/groups?course_year=3
+X-API-Key: api-key-12345
+
+###
+
+### Комбінована фільтрація груп
+GET http://localhost:8080/groups?name=CS&course_year=3
+X-API-Key: api-key-12345
 
 ###
 
 ### Отримати групу по ID (ID = 1)
 GET http://localhost:8080/groups/1
+X-API-Key: api-key-12345
 
 ###
 
 ### Створити нову групу
 POST http://localhost:8080/groups
 Content-Type: application/json
+X-API-Key: api-key-12345
 
 {
   "name": "CS-23-1",
@@ -113,6 +197,7 @@ Content-Type: application/json
 ### Оновити групу (ID = 1)
 PUT http://localhost:8080/groups/1
 Content-Type: application/json
+X-API-Key: api-key-12345
 
 {
   "name": "CS-21-1 Updated",
@@ -124,5 +209,12 @@ Content-Type: application/json
 
 ### Видалити групу (ID = 3)
 DELETE http://localhost:8080/groups/3
+X-API-Key: api-key-12345
+
+###
+
+### Тест з неправильним API ключем (повинен повернути 401)
+GET http://localhost:8080/groups
+X-API-Key: wrong-key
 
 ###

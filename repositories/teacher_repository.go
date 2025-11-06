@@ -6,10 +6,16 @@ import (
 	"io/ioutil"
 	"os"
 	"rest-api/models"
+	"strings"
 )
 
 type TeacherRepository struct {
 	filePath string
+}
+
+type TeacherFilter struct {
+	Name    string
+	Subject string
 }
 
 func NewTeacherRepository(filePath string) *TeacherRepository {
@@ -44,6 +50,49 @@ func (r *TeacherRepository) GetAll() ([]models.Teacher, error) {
 	}
 
 	return teachers, nil
+}
+
+// GetAllWithFilter отримує всіх вчителів з фільтрацією
+func (r *TeacherRepository) GetAllWithFilter(filter TeacherFilter) ([]models.Teacher, error) {
+	teachers, err := r.GetAll()
+	if err != nil {
+		return nil, err
+	}
+
+	var filtered []models.Teacher
+	for _, teacher := range teachers {
+		if r.matchesFilter(teacher, filter) {
+			filtered = append(filtered, teacher)
+		}
+	}
+
+	return filtered, nil
+}
+
+// matchesFilter перевіряє чи підходить вчитель під фільтр
+func (r *TeacherRepository) matchesFilter(teacher models.Teacher, filter TeacherFilter) bool {
+	if filter.Name != "" && !strings.Contains(strings.ToLower(teacher.Name), strings.ToLower(filter.Name)) {
+		return false
+	}
+	if filter.Subject != "" && !strings.Contains(strings.ToLower(teacher.Subject), strings.ToLower(filter.Subject)) {
+		return false
+	}
+	return true
+}
+
+// ParseTeacherFilter парсить query parameters у фільтр
+func ParseTeacherFilter(queryParams map[string][]string) TeacherFilter {
+	filter := TeacherFilter{}
+
+	if name := queryParams["name"]; len(name) > 0 {
+		filter.Name = name[0]
+	}
+
+	if subject := queryParams["subject"]; len(subject) > 0 {
+		filter.Subject = subject[0]
+	}
+
+	return filter
 }
 
 // GetByID

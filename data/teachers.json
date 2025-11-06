@@ -8,5 +8,10 @@
     "id": 2,
     "name": "Prof. Andriy Melnyk",
     "subject": "Programming"
+  },
+  {
+    "id": 3,
+    "name": "Dr. Natalia Kravchenko",
+    "subject": "Physics"
   }
 ]

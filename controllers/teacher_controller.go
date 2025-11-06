@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"rest-api/models"
+	"rest-api/repositories"
 	"rest-api/services"
 	"strconv"
 	"strings"
@@ -29,7 +30,6 @@ func (c *TeacherController) HandleTeachers(w http.ResponseWriter, r *http.Reques
 }
 
 func (c *TeacherController) HandleTeacher(w http.ResponseWriter, r *http.Request) {
-
 	path := strings.TrimPrefix(r.URL.Path, "/teachers/")
 	id, err := strconv.Atoi(path)
 	if err != nil {
@@ -50,6 +50,22 @@ func (c *TeacherController) HandleTeacher(w http.ResponseWriter, r *http.Request
 }
 
 func (c *TeacherController) handleGetAll(w http.ResponseWriter, r *http.Request) {
+	queryParams := r.URL.Query()
+
+	// Якщо є query parameters, використовуємо фільтрацію
+	if len(queryParams) > 0 {
+		filter := repositories.ParseTeacherFilter(queryParams)
+		teachers, err := c.service.GetAllWithFilter(filter)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(teachers)
+		return
+	}
+
+	// Інакше повертаємо всіх вчителів
 	teachers, err := c.service.GetAll()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

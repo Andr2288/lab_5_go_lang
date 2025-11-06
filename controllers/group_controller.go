@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"rest-api/models"
+	"rest-api/repositories"
 	"rest-api/services"
 	"strconv"
 	"strings"
@@ -50,6 +51,22 @@ func (c *GroupController) HandleGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *GroupController) handleGetAll(w http.ResponseWriter, r *http.Request) {
+	queryParams := r.URL.Query()
+
+	// Якщо є query parameters, використовуємо фільтрацію
+	if len(queryParams) > 0 {
+		filter := repositories.ParseGroupFilter(queryParams)
+		groups, err := c.service.GetAllWithFilter(filter)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(groups)
+		return
+	}
+
+	// Інакше повертаємо всі групи
 	groups, err := c.service.GetAll()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

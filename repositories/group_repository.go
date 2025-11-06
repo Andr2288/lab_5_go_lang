@@ -6,10 +6,18 @@ import (
 	"io/ioutil"
 	"os"
 	"rest-api/models"
+	"strconv"
+	"strings"
 )
 
 type GroupRepository struct {
 	filePath string
+}
+
+type GroupFilter struct {
+	Name       string
+	TeacherID  int
+	CourseYear int
 }
 
 func NewGroupRepository(filePath string) *GroupRepository {
@@ -44,6 +52,60 @@ func (r *GroupRepository) GetAll() ([]models.Group, error) {
 	}
 
 	return groups, nil
+}
+
+// GetAllWithFilter отримує всі групи з фільтрацією
+func (r *GroupRepository) GetAllWithFilter(filter GroupFilter) ([]models.Group, error) {
+	groups, err := r.GetAll()
+	if err != nil {
+		return nil, err
+	}
+
+	var filtered []models.Group
+	for _, group := range groups {
+		if r.matchesFilter(group, filter) {
+			filtered = append(filtered, group)
+		}
+	}
+
+	return filtered, nil
+}
+
+// matchesFilter перевіряє чи підходить група під фільтр
+func (r *GroupRepository) matchesFilter(group models.Group, filter GroupFilter) bool {
+	if filter.Name != "" && !strings.Contains(strings.ToLower(group.Name), strings.ToLower(filter.Name)) {
+		return false
+	}
+	if filter.TeacherID > 0 && group.TeacherID != filter.TeacherID {
+		return false
+	}
+	if filter.CourseYear > 0 && group.CourseYear != filter.CourseYear {
+		return false
+	}
+	return true
+}
+
+// ParseGroupFilter парсить query parameters у фільтр
+func ParseGroupFilter(queryParams map[string][]string) GroupFilter {
+	filter := GroupFilter{}
+
+	if name := queryParams["name"]; len(name) > 0 {
+		filter.Name = name[0]
+	}
+
+	if teacherID := queryParams["teacher_id"]; len(teacherID) > 0 {
+		if teacherIDInt, err := strconv.Atoi(teacherID[0]); err == nil {
+			filter.TeacherID = teacherIDInt
+		}
+	}
+
+	if courseYear := queryParams["course_year"]; len(courseYear) > 0 {
+		if courseYearInt, err := strconv.Atoi(courseYear[0]); err == nil {
+			filter.CourseYear = courseYearInt
+		}
+	}
+
+	return filter
 }
 
 // GetByID
