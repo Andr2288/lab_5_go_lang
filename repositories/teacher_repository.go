@@ -1,16 +1,14 @@
 package repositories
 
 import (
-	"encoding/json"
-	"errors"
-	"io/ioutil"
-	"os"
+	"database/sql"
+	"fmt"
+	"net/url"
 	"rest-api/models"
-	"strings"
 )
 
 type TeacherRepository struct {
-	filePath string
+	db *sql.DB
 }
 
 type TeacherFilter struct {
@@ -18,188 +16,144 @@ type TeacherFilter struct {
 	Subject string
 }
 
-func NewTeacherRepository(filePath string) *TeacherRepository {
-	return &TeacherRepository{filePath: filePath}
+func NewTeacherRepository(db *sql.DB) *TeacherRepository {
+	return &TeacherRepository{db: db}
 }
 
-// GetAll
 func (r *TeacherRepository) GetAll() ([]models.Teacher, error) {
+	query := "SELECT id, name, subject FROM teachers"
+	rows, err := r.db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
 	var teachers []models.Teacher
-
-	file, err := os.Open(r.filePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return teachers, nil
+	for rows.Next() {
+		var teacher models.Teacher
+		err := rows.Scan(&teacher.ID, &teacher.Name, &teacher.Subject)
+		if err != nil {
+			return nil, err
 		}
-		return nil, err
-	}
-	defer file.Close()
-
-	data, err := ioutil.ReadAll(file)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(data) == 0 {
-		return teachers, nil
-	}
-
-	err = json.Unmarshal(data, &teachers)
-	if err != nil {
-		return nil, err
+		teachers = append(teachers, teacher)
 	}
 
 	return teachers, nil
 }
 
-// GetAllWithFilter отримує всіх вчителів з фільтрацією
 func (r *TeacherRepository) GetAllWithFilter(filter TeacherFilter) ([]models.Teacher, error) {
-	teachers, err := r.GetAll()
+	query := "SELECT id, name, subject FROM teachers WHERE 1=1"
+	args := []interface{}{}
+
+	if filter.Name != "" {
+		query += " AND name LIKE ?"
+		args = append(args, "%"+filter.Name+"%")
+	}
+
+	if filter.Subject != "" {
+		query += " AND subject LIKE ?"
+		args = append(args, "%"+filter.Subject+"%")
+	}
+
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	var filtered []models.Teacher
-	for _, teacher := range teachers {
-		if r.matchesFilter(teacher, filter) {
-			filtered = append(filtered, teacher)
+	var teachers []models.Teacher
+	for rows.Next() {
+		var teacher models.Teacher
+		err := rows.Scan(&teacher.ID, &teacher.Name, &teacher.Subject)
+		if err != nil {
+			return nil, err
 		}
+		teachers = append(teachers, teacher)
 	}
 
-	return filtered, nil
+	return teachers, nil
 }
 
-// matchesFilter перевіряє чи підходить вчитель під фільтр
-func (r *TeacherRepository) matchesFilter(teacher models.Teacher, filter TeacherFilter) bool {
-	if filter.Name != "" && !strings.Contains(strings.ToLower(teacher.Name), strings.ToLower(filter.Name)) {
-		return false
-	}
-	if filter.Subject != "" && !strings.Contains(strings.ToLower(teacher.Subject), strings.ToLower(filter.Subject)) {
-		return false
-	}
-	return true
-}
-
-// ParseTeacherFilter парсить query parameters у фільтр
-func ParseTeacherFilter(queryParams map[string][]string) TeacherFilter {
+func ParseTeacherFilter(queryParams url.Values) TeacherFilter {
 	filter := TeacherFilter{}
 
-	if name := queryParams["name"]; len(name) > 0 {
-		filter.Name = name[0]
+	if name := queryParams.Get("name"); name != "" {
+		filter.Name = name
 	}
 
-	if subject := queryParams["subject"]; len(subject) > 0 {
-		filter.Subject = subject[0]
+	if subject := queryParams.Get("subject"); subject != "" {
+		filter.Subject = subject
 	}
 
 	return filter
 }
 
-// GetByID
 func (r *TeacherRepository) GetByID(id int) (*models.Teacher, error) {
-	teachers, err := r.GetAll()
-	if err != nil {
-		return nil, err
-	}
+	query := "SELECT id, name, subject FROM teachers WHERE id = ?"
+	row := r.db.QueryRow(query, id)
 
-	for _, teacher := range teachers {
-		if teacher.ID == id {
-			return &teacher, nil
+	var teacher models.Teacher
+	err := row.Scan(&teacher.ID, &teacher.Name, &teacher.Subject)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("teacher not found")
 		}
-	}
-
-	return nil, errors.New("teacher not found")
-}
-
-// Create
-func (r *TeacherRepository) Create(teacher models.Teacher) (*models.Teacher, error) {
-	teachers, err := r.GetAll()
-	if err != nil {
-		return nil, err
-	}
-
-	// Генеруємо новий ID
-	maxID := 0
-	for _, t := range teachers {
-		if t.ID > maxID {
-			maxID = t.ID
-		}
-	}
-	teacher.ID = maxID + 1
-
-	teachers = append(teachers, teacher)
-
-	err = r.saveAll(teachers)
-	if err != nil {
 		return nil, err
 	}
 
 	return &teacher, nil
 }
 
-// Update
+func (r *TeacherRepository) Create(teacher models.Teacher) (*models.Teacher, error) {
+	query := "INSERT INTO teachers (name, subject) VALUES (?, ?)"
+	result, err := r.db.Exec(query, teacher.Name, teacher.Subject)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	teacher.ID = int(id)
+	return &teacher, nil
+}
+
 func (r *TeacherRepository) Update(id int, updatedTeacher models.Teacher) (*models.Teacher, error) {
-	teachers, err := r.GetAll()
+	query := "UPDATE teachers SET name = ?, subject = ? WHERE id = ?"
+	result, err := r.db.Exec(query, updatedTeacher.Name, updatedTeacher.Subject, id)
 	if err != nil {
 		return nil, err
 	}
 
-	found := false
-	for i, teacher := range teachers {
-		if teacher.ID == id {
-			updatedTeacher.ID = id
-			teachers[i] = updatedTeacher
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		return nil, errors.New("teacher not found")
-	}
-
-	err = r.saveAll(teachers)
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return nil, err
 	}
 
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("teacher not found")
+	}
+
+	updatedTeacher.ID = id
 	return &updatedTeacher, nil
 }
 
-// Delete
 func (r *TeacherRepository) Delete(id int) error {
-	teachers, err := r.GetAll()
+	query := "DELETE FROM teachers WHERE id = ?"
+	result, err := r.db.Exec(query, id)
 	if err != nil {
 		return err
 	}
 
-	found := false
-	newTeachers := []models.Teacher{}
-	for _, teacher := range teachers {
-		if teacher.ID != id {
-			newTeachers = append(newTeachers, teacher)
-		} else {
-			found = true
-		}
-	}
-
-	if !found {
-		return errors.New("teacher not found")
-	}
-
-	return r.saveAll(newTeachers)
-}
-
-// saveAll
-func (r *TeacherRepository) saveAll(teachers []models.Teacher) error {
-	data, err := json.MarshalIndent(teachers, "", "  ")
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
 
-	err = ioutil.WriteFile(r.filePath, data, 0644)
-	if err != nil {
-		return err
+	if rowsAffected == 0 {
+		return fmt.Errorf("teacher not found")
 	}
 
 	return nil

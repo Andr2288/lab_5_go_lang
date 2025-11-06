@@ -52,7 +52,6 @@ func (c *StudentController) HandleStudent(w http.ResponseWriter, r *http.Request
 func (c *StudentController) handleGetAll(w http.ResponseWriter, r *http.Request) {
 	queryParams := r.URL.Query()
 
-	// Якщо є query parameters, використовуємо фільтрацію
 	if len(queryParams) > 0 {
 		filter := repositories.ParseStudentFilter(queryParams)
 		students, err := c.service.GetAllWithFilter(filter)
@@ -65,7 +64,6 @@ func (c *StudentController) handleGetAll(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Інакше повертаємо всіх студентів
 	students, err := c.service.GetAll()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

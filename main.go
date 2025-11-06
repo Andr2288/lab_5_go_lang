@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"rest-api/config"
 	"rest-api/controllers"
 	"rest-api/middleware"
 	"rest-api/repositories"
@@ -11,28 +12,35 @@ import (
 )
 
 func main() {
-	// Ініціалізація репозиторіїв
-	studentRepo := repositories.NewStudentRepository("data/students.json")
-	teacherRepo := repositories.NewTeacherRepository("data/teachers.json")
-	groupRepo := repositories.NewGroupRepository("data/groups.json")
 
-	// Ініціалізація сервісів
+	dbConfig := config.NewConfig()
+	defer dbConfig.Close()
+
+	if err := dbConfig.CreateTables(); err != nil {
+		log.Fatal("Помилка створення таблиць:", err)
+	}
+
+	if err := dbConfig.SeedData(); err != nil {
+		log.Fatal("Помилка додавання початкових даних:", err)
+	}
+
+	studentRepo := repositories.NewStudentRepository(dbConfig.DB)
+	teacherRepo := repositories.NewTeacherRepository(dbConfig.DB)
+	groupRepo := repositories.NewGroupRepository(dbConfig.DB)
+
 	studentService := services.NewStudentService(studentRepo)
 	teacherService := services.NewTeacherService(teacherRepo)
 	groupService := services.NewGroupService(groupRepo)
 
-	// Ініціалізація контролерів
 	studentController := controllers.NewStudentController(studentService)
 	teacherController := controllers.NewTeacherController(teacherService)
 	groupController := controllers.NewGroupController(groupService)
 
-	// Створення middleware chain
 	middlewareChain := middleware.ChainMiddleware(
 		middleware.LoggingMiddleware,
 		middleware.AuthMiddleware,
 	)
 
-	// Реєстрація маршрутів з middleware
 	http.Handle("/students", middlewareChain(http.HandlerFunc(studentController.HandleStudents)))
 	http.Handle("/students/", middlewareChain(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/students" || r.URL.Path == "/students/" {
@@ -63,5 +71,6 @@ func main() {
 	fmt.Println("Server is running on http://localhost:8080")
 	fmt.Println("API Key for authorization: api-key-12345")
 	fmt.Println("Add header: X-API-Key: api-key-12345")
+	fmt.Println("Database: university_db (MySQL)")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }

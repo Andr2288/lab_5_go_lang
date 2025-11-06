@@ -30,7 +30,6 @@ func (c *GroupController) HandleGroups(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *GroupController) HandleGroup(w http.ResponseWriter, r *http.Request) {
-	// Отримуємо ID з URL
 	path := strings.TrimPrefix(r.URL.Path, "/groups/")
 	id, err := strconv.Atoi(path)
 	if err != nil {
@@ -53,7 +52,6 @@ func (c *GroupController) HandleGroup(w http.ResponseWriter, r *http.Request) {
 func (c *GroupController) handleGetAll(w http.ResponseWriter, r *http.Request) {
 	queryParams := r.URL.Query()
 
-	// Якщо є query parameters, використовуємо фільтрацію
 	if len(queryParams) > 0 {
 		filter := repositories.ParseGroupFilter(queryParams)
 		groups, err := c.service.GetAllWithFilter(filter)
@@ -66,7 +64,6 @@ func (c *GroupController) handleGetAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Інакше повертаємо всі групи
 	groups, err := c.service.GetAll()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

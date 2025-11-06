@@ -1,17 +1,15 @@
 package repositories
 
 import (
-	"encoding/json"
-	"errors"
-	"io/ioutil"
-	"os"
+	"database/sql"
+	"fmt"
+	"net/url"
 	"rest-api/models"
 	"strconv"
-	"strings"
 )
 
 type GroupRepository struct {
-	filePath string
+	db *sql.DB
 }
 
 type GroupFilter struct {
@@ -20,87 +18,84 @@ type GroupFilter struct {
 	CourseYear int
 }
 
-func NewGroupRepository(filePath string) *GroupRepository {
-	return &GroupRepository{filePath: filePath}
+func NewGroupRepository(db *sql.DB) *GroupRepository {
+	return &GroupRepository{db: db}
 }
 
-// GetAll
 func (r *GroupRepository) GetAll() ([]models.Group, error) {
+	query := "SELECT id, name, teacher_id, course_year FROM groups"
+	rows, err := r.db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
 	var groups []models.Group
-
-	file, err := os.Open(r.filePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return groups, nil
+	for rows.Next() {
+		var group models.Group
+		err := rows.Scan(&group.ID, &group.Name, &group.TeacherID, &group.CourseYear)
+		if err != nil {
+			return nil, err
 		}
-		return nil, err
-	}
-	defer file.Close()
-
-	data, err := ioutil.ReadAll(file)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(data) == 0 {
-		return groups, nil
-	}
-
-	err = json.Unmarshal(data, &groups)
-	if err != nil {
-		return nil, err
+		groups = append(groups, group)
 	}
 
 	return groups, nil
 }
 
-// GetAllWithFilter отримує всі групи з фільтрацією
 func (r *GroupRepository) GetAllWithFilter(filter GroupFilter) ([]models.Group, error) {
-	groups, err := r.GetAll()
+	query := "SELECT id, name, teacher_id, course_year FROM groups WHERE 1=1"
+	args := []interface{}{}
+
+	if filter.Name != "" {
+		query += " AND name LIKE ?"
+		args = append(args, "%"+filter.Name+"%")
+	}
+
+	if filter.TeacherID > 0 {
+		query += " AND teacher_id = ?"
+		args = append(args, filter.TeacherID)
+	}
+
+	if filter.CourseYear > 0 {
+		query += " AND course_year = ?"
+		args = append(args, filter.CourseYear)
+	}
+
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	var filtered []models.Group
-	for _, group := range groups {
-		if r.matchesFilter(group, filter) {
-			filtered = append(filtered, group)
+	var groups []models.Group
+	for rows.Next() {
+		var group models.Group
+		err := rows.Scan(&group.ID, &group.Name, &group.TeacherID, &group.CourseYear)
+		if err != nil {
+			return nil, err
 		}
+		groups = append(groups, group)
 	}
 
-	return filtered, nil
+	return groups, nil
 }
 
-// matchesFilter перевіряє чи підходить група під фільтр
-func (r *GroupRepository) matchesFilter(group models.Group, filter GroupFilter) bool {
-	if filter.Name != "" && !strings.Contains(strings.ToLower(group.Name), strings.ToLower(filter.Name)) {
-		return false
-	}
-	if filter.TeacherID > 0 && group.TeacherID != filter.TeacherID {
-		return false
-	}
-	if filter.CourseYear > 0 && group.CourseYear != filter.CourseYear {
-		return false
-	}
-	return true
-}
-
-// ParseGroupFilter парсить query parameters у фільтр
-func ParseGroupFilter(queryParams map[string][]string) GroupFilter {
+func ParseGroupFilter(queryParams url.Values) GroupFilter {
 	filter := GroupFilter{}
 
-	if name := queryParams["name"]; len(name) > 0 {
-		filter.Name = name[0]
+	if name := queryParams.Get("name"); name != "" {
+		filter.Name = name
 	}
 
-	if teacherID := queryParams["teacher_id"]; len(teacherID) > 0 {
-		if teacherIDInt, err := strconv.Atoi(teacherID[0]); err == nil {
+	if teacherID := queryParams.Get("teacher_id"); teacherID != "" {
+		if teacherIDInt, err := strconv.Atoi(teacherID); err == nil {
 			filter.TeacherID = teacherIDInt
 		}
 	}
 
-	if courseYear := queryParams["course_year"]; len(courseYear) > 0 {
-		if courseYearInt, err := strconv.Atoi(courseYear[0]); err == nil {
+	if courseYear := queryParams.Get("course_year"); courseYear != "" {
+		if courseYearInt, err := strconv.Atoi(courseYear); err == nil {
 			filter.CourseYear = courseYearInt
 		}
 	}
@@ -108,111 +103,72 @@ func ParseGroupFilter(queryParams map[string][]string) GroupFilter {
 	return filter
 }
 
-// GetByID
 func (r *GroupRepository) GetByID(id int) (*models.Group, error) {
-	groups, err := r.GetAll()
-	if err != nil {
-		return nil, err
-	}
+	query := "SELECT id, name, teacher_id, course_year FROM groups WHERE id = ?"
+	row := r.db.QueryRow(query, id)
 
-	for _, group := range groups {
-		if group.ID == id {
-			return &group, nil
+	var group models.Group
+	err := row.Scan(&group.ID, &group.Name, &group.TeacherID, &group.CourseYear)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("group not found")
 		}
-	}
-
-	return nil, errors.New("group not found")
-}
-
-// Create
-func (r *GroupRepository) Create(group models.Group) (*models.Group, error) {
-	groups, err := r.GetAll()
-	if err != nil {
-		return nil, err
-	}
-
-	// Генеруємо новий ID
-	maxID := 0
-	for _, g := range groups {
-		if g.ID > maxID {
-			maxID = g.ID
-		}
-	}
-	group.ID = maxID + 1
-
-	groups = append(groups, group)
-
-	err = r.saveAll(groups)
-	if err != nil {
 		return nil, err
 	}
 
 	return &group, nil
 }
 
-// Update
+func (r *GroupRepository) Create(group models.Group) (*models.Group, error) {
+	query := "INSERT INTO groups (name, teacher_id, course_year) VALUES (?, ?, ?)"
+	result, err := r.db.Exec(query, group.Name, group.TeacherID, group.CourseYear)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	group.ID = int(id)
+	return &group, nil
+}
+
 func (r *GroupRepository) Update(id int, updatedGroup models.Group) (*models.Group, error) {
-	groups, err := r.GetAll()
+	query := "UPDATE groups SET name = ?, teacher_id = ?, course_year = ? WHERE id = ?"
+	result, err := r.db.Exec(query, updatedGroup.Name, updatedGroup.TeacherID, updatedGroup.CourseYear, id)
 	if err != nil {
 		return nil, err
 	}
 
-	found := false
-	for i, group := range groups {
-		if group.ID == id {
-			updatedGroup.ID = id
-			groups[i] = updatedGroup
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		return nil, errors.New("group not found")
-	}
-
-	err = r.saveAll(groups)
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return nil, err
 	}
 
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("group not found")
+	}
+
+	updatedGroup.ID = id
 	return &updatedGroup, nil
 }
 
-// Delete
 func (r *GroupRepository) Delete(id int) error {
-	groups, err := r.GetAll()
+	query := "DELETE FROM groups WHERE id = ?"
+	result, err := r.db.Exec(query, id)
 	if err != nil {
 		return err
 	}
 
-	found := false
-	newGroups := []models.Group{}
-	for _, group := range groups {
-		if group.ID != id {
-			newGroups = append(newGroups, group)
-		} else {
-			found = true
-		}
-	}
-
-	if !found {
-		return errors.New("group not found")
-	}
-
-	return r.saveAll(newGroups)
-}
-
-// saveAll
-func (r *GroupRepository) saveAll(groups []models.Group) error {
-	data, err := json.MarshalIndent(groups, "", "  ")
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
 
-	err = ioutil.WriteFile(r.filePath, data, 0644)
-	if err != nil {
-		return err
+	if rowsAffected == 0 {
+		return fmt.Errorf("group not found")
 	}
 
 	return nil

@@ -52,7 +52,6 @@ func (c *TeacherController) HandleTeacher(w http.ResponseWriter, r *http.Request
 func (c *TeacherController) handleGetAll(w http.ResponseWriter, r *http.Request) {
 	queryParams := r.URL.Query()
 
-	// Якщо є query parameters, використовуємо фільтрацію
 	if len(queryParams) > 0 {
 		filter := repositories.ParseTeacherFilter(queryParams)
 		teachers, err := c.service.GetAllWithFilter(filter)
@@ -65,7 +64,6 @@ func (c *TeacherController) handleGetAll(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Інакше повертаємо всіх вчителів
 	teachers, err := c.service.GetAll()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

@@ -1,17 +1,15 @@
 package repositories
 
 import (
-	"encoding/json"
-	"errors"
-	"io/ioutil"
-	"os"
+	"database/sql"
+	"fmt"
+	"net/url"
 	"rest-api/models"
 	"strconv"
-	"strings"
 )
 
 type StudentRepository struct {
-	filePath string
+	db *sql.DB
 }
 
 type StudentFilter struct {
@@ -20,87 +18,84 @@ type StudentFilter struct {
 	GroupID int
 }
 
-func NewStudentRepository(filePath string) *StudentRepository {
-	return &StudentRepository{filePath: filePath}
+func NewStudentRepository(db *sql.DB) *StudentRepository {
+	return &StudentRepository{db: db}
 }
 
-// GetAll з можливістю фільтрації
 func (r *StudentRepository) GetAll() ([]models.Student, error) {
+	query := "SELECT id, name, age, group_id FROM students"
+	rows, err := r.db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
 	var students []models.Student
-
-	file, err := os.Open(r.filePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return students, nil
+	for rows.Next() {
+		var student models.Student
+		err := rows.Scan(&student.ID, &student.Name, &student.Age, &student.GroupID)
+		if err != nil {
+			return nil, err
 		}
-		return nil, err
-	}
-	defer file.Close()
-
-	data, err := ioutil.ReadAll(file)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(data) == 0 {
-		return students, nil
-	}
-
-	err = json.Unmarshal(data, &students)
-	if err != nil {
-		return nil, err
+		students = append(students, student)
 	}
 
 	return students, nil
 }
 
-// GetAllWithFilter отримує всіх студентів з фільтрацією
 func (r *StudentRepository) GetAllWithFilter(filter StudentFilter) ([]models.Student, error) {
-	students, err := r.GetAll()
+	query := "SELECT id, name, age, group_id FROM students WHERE 1=1"
+	args := []interface{}{}
+
+	if filter.Name != "" {
+		query += " AND name LIKE ?"
+		args = append(args, "%"+filter.Name+"%")
+	}
+
+	if filter.Age > 0 {
+		query += " AND age = ?"
+		args = append(args, filter.Age)
+	}
+
+	if filter.GroupID > 0 {
+		query += " AND group_id = ?"
+		args = append(args, filter.GroupID)
+	}
+
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	var filtered []models.Student
-	for _, student := range students {
-		if r.matchesFilter(student, filter) {
-			filtered = append(filtered, student)
+	var students []models.Student
+	for rows.Next() {
+		var student models.Student
+		err := rows.Scan(&student.ID, &student.Name, &student.Age, &student.GroupID)
+		if err != nil {
+			return nil, err
 		}
+		students = append(students, student)
 	}
 
-	return filtered, nil
+	return students, nil
 }
 
-// matchesFilter перевіряє чи підходить студент під фільтр
-func (r *StudentRepository) matchesFilter(student models.Student, filter StudentFilter) bool {
-	if filter.Name != "" && !strings.Contains(strings.ToLower(student.Name), strings.ToLower(filter.Name)) {
-		return false
-	}
-	if filter.Age > 0 && student.Age != filter.Age {
-		return false
-	}
-	if filter.GroupID > 0 && student.GroupID != filter.GroupID {
-		return false
-	}
-	return true
-}
-
-// ParseStudentFilter парсить query parameters у фільтр
-func ParseStudentFilter(queryParams map[string][]string) StudentFilter {
+func ParseStudentFilter(queryParams url.Values) StudentFilter {
 	filter := StudentFilter{}
 
-	if name := queryParams["name"]; len(name) > 0 {
-		filter.Name = name[0]
+	if name := queryParams.Get("name"); name != "" {
+		filter.Name = name
 	}
 
-	if age := queryParams["age"]; len(age) > 0 {
-		if ageInt, err := strconv.Atoi(age[0]); err == nil {
+	if age := queryParams.Get("age"); age != "" {
+		if ageInt, err := strconv.Atoi(age); err == nil {
 			filter.Age = ageInt
 		}
 	}
 
-	if groupID := queryParams["group_id"]; len(groupID) > 0 {
-		if groupIDInt, err := strconv.Atoi(groupID[0]); err == nil {
+	if groupID := queryParams.Get("group_id"); groupID != "" {
+		if groupIDInt, err := strconv.Atoi(groupID); err == nil {
 			filter.GroupID = groupIDInt
 		}
 	}
@@ -108,110 +103,72 @@ func ParseStudentFilter(queryParams map[string][]string) StudentFilter {
 	return filter
 }
 
-// GetByID
 func (r *StudentRepository) GetByID(id int) (*models.Student, error) {
-	students, err := r.GetAll()
-	if err != nil {
-		return nil, err
-	}
+	query := "SELECT id, name, age, group_id FROM students WHERE id = ?"
+	row := r.db.QueryRow(query, id)
 
-	for _, student := range students {
-		if student.ID == id {
-			return &student, nil
+	var student models.Student
+	err := row.Scan(&student.ID, &student.Name, &student.Age, &student.GroupID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("student not found")
 		}
-	}
-
-	return nil, errors.New("student not found")
-}
-
-// Create
-func (r *StudentRepository) Create(student models.Student) (*models.Student, error) {
-	students, err := r.GetAll()
-	if err != nil {
-		return nil, err
-	}
-
-	maxID := 0
-	for _, s := range students {
-		if s.ID > maxID {
-			maxID = s.ID
-		}
-	}
-	student.ID = maxID + 1
-
-	students = append(students, student)
-
-	err = r.saveAll(students)
-	if err != nil {
 		return nil, err
 	}
 
 	return &student, nil
 }
 
-// Update
+func (r *StudentRepository) Create(student models.Student) (*models.Student, error) {
+	query := "INSERT INTO students (name, age, group_id) VALUES (?, ?, ?)"
+	result, err := r.db.Exec(query, student.Name, student.Age, student.GroupID)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := result.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+
+	student.ID = int(id)
+	return &student, nil
+}
+
 func (r *StudentRepository) Update(id int, updatedStudent models.Student) (*models.Student, error) {
-	students, err := r.GetAll()
+	query := "UPDATE students SET name = ?, age = ?, group_id = ? WHERE id = ?"
+	result, err := r.db.Exec(query, updatedStudent.Name, updatedStudent.Age, updatedStudent.GroupID, id)
 	if err != nil {
 		return nil, err
 	}
 
-	found := false
-	for i, student := range students {
-		if student.ID == id {
-			updatedStudent.ID = id
-			students[i] = updatedStudent
-			found = true
-			break
-		}
-	}
-
-	if !found {
-		return nil, errors.New("student not found")
-	}
-
-	err = r.saveAll(students)
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return nil, err
 	}
 
+	if rowsAffected == 0 {
+		return nil, fmt.Errorf("student not found")
+	}
+
+	updatedStudent.ID = id
 	return &updatedStudent, nil
 }
 
-// Delete
 func (r *StudentRepository) Delete(id int) error {
-	students, err := r.GetAll()
+	query := "DELETE FROM students WHERE id = ?"
+	result, err := r.db.Exec(query, id)
 	if err != nil {
 		return err
 	}
 
-	found := false
-	newStudents := []models.Student{}
-	for _, student := range students {
-		if student.ID != id {
-			newStudents = append(newStudents, student)
-		} else {
-			found = true
-		}
-	}
-
-	if !found {
-		return errors.New("student not found")
-	}
-
-	return r.saveAll(newStudents)
-}
-
-// saveAll
-func (r *StudentRepository) saveAll(students []models.Student) error {
-	data, err := json.MarshalIndent(students, "", "  ")
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
 
-	err = ioutil.WriteFile(r.filePath, data, 0644)
-	if err != nil {
-		return err
+	if rowsAffected == 0 {
+		return fmt.Errorf("student not found")
 	}
 
 	return nil
