@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "name": "Ivan Kovalenko",
+    "age": 19,
+    "group_id": 1
+  },
+  {
+    "id": 2,
+    "name": "Maria Shevchenko",
+    "age": 20,
+    "group_id": 1
+  },
+  {
+    "id": 3,
+    "name": "Petro Bondarenko",
+    "age": 18,
+    "group_id": 2
+  }
+]

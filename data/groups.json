@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "name": "CS-21-1",
+    "teacher_id": 2,
+    "course_year": 3
+  },
+  {
+    "id": 2,
+    "name": "CS-22-1",
+    "teacher_id": 2,
+    "course_year": 2
+  },
+  {
+    "id": 3,
+    "name": "MATH-21-1",
+    "teacher_id": 1,
+    "course_year": 3
+  }
+]

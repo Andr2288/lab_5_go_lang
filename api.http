@@ -1,0 +1,128 @@
+### ========================================
+### STUDENTS (Студенти)
+### ========================================
+
+### Отримати всіх студентів
+GET http://localhost:8080/students
+
+###
+
+### Отримати студента по ID (ID = 1)
+GET http://localhost:8080/students/1
+
+###
+
+### Створити нового студента
+POST http://localhost:8080/students
+Content-Type: application/json
+
+{
+  "name": "Olga Petrenko",
+  "age": 19,
+  "group_id": 1
+}
+
+###
+
+### Оновити студента (ID = 1)
+PUT http://localhost:8080/students/1
+Content-Type: application/json
+
+{
+  "name": "Ivan Kovalenko Updated",
+  "age": 20,
+  "group_id": 2
+}
+
+###
+
+### Видалити студента (ID = 3)
+DELETE http://localhost:8080/students/4
+
+###
+
+
+### ========================================
+### TEACHERS (Вчителі)
+### ========================================
+
+### Отримати всіх вчителів
+GET http://localhost:8080/teachers
+
+###
+
+### Отримати вчителя по ID (ID = 1)
+GET http://localhost:8080/teachers/1
+
+###
+
+### Створити нового вчителя
+POST http://localhost:8080/teachers
+Content-Type: application/json
+
+{
+  "name": "Dr. Viktor Ivanov",
+  "subject": "Chemistry"
+}
+
+###
+
+### Оновити вчителя (ID = 1)
+PUT http://localhost:8080/teachers/1
+Content-Type: application/json
+
+{
+  "name": "Dr. Olena Sydorenko Updated",
+  "subject": "Advanced Mathematics"
+}
+
+###
+
+### Видалити вчителя (ID = 3)
+DELETE http://localhost:8080/teachers/3
+
+###
+
+
+### ========================================
+### GROUPS (Групи)
+### ========================================
+
+### Отримати всі групи
+GET http://localhost:8080/groups
+
+###
+
+### Отримати групу по ID (ID = 1)
+GET http://localhost:8080/groups/1
+
+###
+
+### Створити нову групу
+POST http://localhost:8080/groups
+Content-Type: application/json
+
+{
+  "name": "CS-23-1",
+  "teacher_id": 2,
+  "course_year": 1
+}
+
+###
+
+### Оновити групу (ID = 1)
+PUT http://localhost:8080/groups/1
+Content-Type: application/json
+
+{
+  "name": "CS-21-1 Updated",
+  "teacher_id": 2,
+  "course_year": 4
+}
+
+###
+
+### Видалити групу (ID = 3)
+DELETE http://localhost:8080/groups/3
+
+###
